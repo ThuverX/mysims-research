@@ -1,0 +1,278 @@
+# Clip
+
+Clips are the animations of the game, stored as [Granny](./index.md) files. Besides the movement of
+the bones, they also hold events that happen during the animation, like changing the face, picking
+up a prop or playing a sound.
+
+| | |
+|---|---|
+| Type id | `0x6B20C4F3` in MySims and Kingdom, `0xD6BEDA43` in Agents |
+| Extension | `.clip` |
+| Format | [Granny 2](./index.md): Oodle1-compressed in MySims and on the Wii, uncompressed in Kingdom on the PC |
+
+A clip doesn't say which skeleton it's for, only which bones it moves. See [Rig](./01-Rig.md) for
+how to find the right one.
+
+## Animations
+
+The root object contains a list of animations:
+
+```
+Animations[]:
+  Name
+  Duration                  Seconds
+  TimeStep                  1/30 s when missing
+  TrackGroups[]:
+    Name
+    VectorTracks[]
+    TransformTracks[]:
+      Name                  The bone's name (a hash in Kingdom and Agents)
+      PositionCurve         3 values
+      OrientationCurve      A quaternion: x, y, z, w
+      ScaleShearCurve       A 3 × 3 matrix
+    TransformLODErrors[]
+    TextTracks[]            MySims' events
+    InitialPlacement
+    AccumulationFlags
+    LoopTranslation
+    PeriodicLoop
+    RootMotion
+    ExtendedData            Kingdom's and Agents' events
+```
+
+Each transform track moves one bone. Bones that don't have a track stay in their rest pose.
+
+### Track group
+
+This is how a track group is laid out in the files:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | String | Name | |
+| 0x04 | u32, ptr | VectorTracks | |
+| 0x0C | u32, ptr | TransformTracks | |
+| 0x14 | u32, ptr | TransformLODErrors | |
+| 0x1C | u32, ptr | TextTracks | Empty in Kingdom and Agents |
+| 0x24 | Transform | InitialPlacement | Leftover memory, see below |
+| 0x68 | u32 | AccumulationFlags | `0x01FF0006` in every MySims clip, `0x01FF0004` in every Kingdom and Agents clip |
+| 0x6C | f32[3] | LoopTranslation | Zero in 604 of MySims' 1,104 clips and in all of Agents' |
+| 0x78 | ptr | PeriodicLoop | Never set |
+| 0x7C | ptr | RootMotion | Never set |
+| 0x80 | ptr, ptr | ExtendedData | A variant: a type and an object |
+
+`InitialPlacement` looks like it holds data, but it's just whatever was in memory when the clip was
+exported. Its flags are often not even valid (`0x20`, `0x3F800000`, …), so it can be ignored.
+
+## Curves
+
+Each curve has a `CurveData`, which can be one of many types. All of them have a
+`CurveDataHeader_<name>` member, with the curve's `Format` and `Degree` (1 if it's missing). The
+other members depend on the format.
+
+The format names tell you what's in them, `D<dimension>[I…]K<knot bits>C<control bits>`:
+
+- `Da` can have any number of values, `D3` is a vector and `D4n` is a quaternion (only three of
+  its values are stored).
+- `D9I1` and `D9I3` are a 3 × 3 scale matrix, with one or three values on the diagonal and zeros
+  everywhere else.
+- `D3I1` is a vector made from a single value.
+- `K16u` means 16-bit knots, `C8u` 8-bit controls, `K32f` float knots, and so on.
+
+Knots are the times of the keys, and controls are their values. When they're stored as integers,
+a control is `value × scale + offset`, and a knot is divided by the knot scale.
+`OneOverKnotScaleTrunc` only stores the top 16 bits of a float, so the knot scale is the float
+with the bits `trunc << 16`.
+
+In the formats with `KnotsControls`, the knots and controls are stored in one list: first the `n`
+knots, then the controls.
+
+| Format | Name | Members | Decoding |
+|---|---|---|---|
+| 1 | DaK32fC32f | `Knots`, `Controls` (f32) | Dimension = controls ÷ knots |
+| 2 | DaIdentity | | The identity |
+| 3 | DaConstant32f | `Controls` | One value |
+| 4 | D3Constant32f | `Controls` | One value |
+| 5 | D4Constant32f | `Controls` | One value |
+| 6 | DaK16uC16u | `ControlScaleOffsets`, `OneOverKnotScaleTrunc`, `KnotsControls` | `dim` = half of `ControlScaleOffsets` (the scales, then the offsets). `n = len ÷ (dim + 1)`. Control `kc[n + i·dim + j] × scale[j] + offset[j]` |
+| 7 | DaK8uC8u | As 6 | As 6 |
+| 8 | D4nK16uC15u | `ScaleOffsetTableEntries`, `OneOverKnotScale` (a full f32), `KnotsControls` | `n = len ÷ 4`, three 16-bit words a key, see [Quaternions](#quaternions) |
+| 9 | D4nK8uC7u | As 8 | As 8, three bytes a key |
+| 10 | D3K16uC16u | `ControlScales[3]`, `ControlOffsets[3]`, `OneOverKnotScaleTrunc`, `KnotsControls` | `n = len ÷ 4`. `kc[n + i·3 + j] × scale[j] + offset[j]` |
+| 11 | D3K8uC8u | As 10 | As 10 |
+| 12 | D9I1K16uC16u | `ControlScale`, `ControlOffset`, `OneOverKnotScaleTrunc`, `KnotsControls` | `n = len ÷ 2`. The diagonal is `kc[n + i] × scale + offset` |
+| 13 | D9I3K16uC16u | `ControlScales[3]`, `ControlOffsets[3]`, `OneOverKnotScaleTrunc`, `KnotsControls` | `n = len ÷ 4`. Diagonal entry `a` is `kc[n + i·3 + a] × scale[a] + offset[a]` |
+| 14 | D9I1K8uC8u | As 12 | As 12 |
+| 15 | D9I3K8uC8u | As 13 | As 13 |
+| 16 | D3I1K32fC32f | `ControlScales[3]`, `ControlOffsets[3]`, `KnotsControls` | `n = len ÷ 2`. Component `j` is `kc[n + i] × scale[j] + offset[j]`. Knots aren't scaled |
+| 17 | D3I1K16uC16u | As 16, and `OneOverKnotScaleTrunc` | As 16, with scaled knots |
+| 18 | D3I1K8uC8u | As 17 | As 17 |
+
+MySims uses formats 1, 2, 3, 6, 7, 8, 9, 10 and 11. Kingdom also uses 13, 14, 15, 17 and 18. The
+last knot of a clip is always at its duration.
+
+### Quaternions
+
+Formats 8 and 9 store rotations using only three of the four values of the quaternion. The fourth
+one can be calculated from the others, because a rotation quaternion always has a length of 1.
+
+`ScaleOffsetTableEntries` has four 4-bit numbers, one for each stored value `k` (bits `4k` to
+`4k + 3`). Each one picks a scale and an offset from Granny's tables, which you can find in LSLib.
+Then multiply each scale by 1/32767 (format 8) or 1/127 (format 9).
+
+Each key is three numbers `a`, `b` and `c`. Their top bit (`0x8000` in format 8, `0x80` in
+format 9) is used as a flag. To decode a key:
+
+1. `s1 = (b's top bit) << 1 | (c's top bit)` is the value that isn't stored. `s2`, `s3` and `s4`
+   are the three after it, wrapping around after 3.
+2. Value `s2` is `(a & mask) × scale[s2] + offset[s2]`, where `mask` removes the top bit. Do the
+   same for `s3` with `b` and `s4` with `c`.
+3. Value `s1` is `sqrt(max(0, 1 − s2² − s3² − s4²))`. If `a`'s top bit is set, make it negative.
+
+### Sampling
+
+How you get a value at a certain time depends on the curve's degree:
+
+- **Degree 0:** use the last key at or before that time.
+- **Degree 1:** blend linearly between the keys before and after it. Before the first key and
+  after the last one, just use that key. For quaternions, negate the second one when their dot
+  product is negative (so they take the short way around), and normalise the result.
+- **Degree 2 and 3:** these are B-splines. Most of them are in Kingdom, and MySims has a few
+  hundred rotations like this.
+
+Granny stores one knot per control, which isn't how B-splines are normally stored, so you need to
+line them up yourself. Control `j` goes with knot `j − 1` of a normal knot vector. For a time
+between `knots[k − 1]` and `knots[k]`, the curve blends controls `k − p` to `k` over knots `k − p`
+to `k + p − 1`, where `p` is the degree. If an index goes past the start or the end, use the first
+or last one instead. For quaternions, first flip each control to the same side as the first one,
+and normalise the result at the end.
+
+We worked this out using the clips that are in both games: MySims has them as normal keys, and
+Kingdom has them as splines. Read like this, both versions move almost the same.
+
+## Events
+
+Clips can have events, which are things that happen at a certain time in the animation. Most clips
+have at least one. Both games use the same six event tracks:
+
+| Track | Meaning |
+|---|---|
+| `expression` | The face's eye and mouth variant |
+| `SnapEvents` | Attach a prop to a slot bone, or empty the slot |
+| `SoundEvents` | Play a sound bank |
+| `VoxEvents` | Play a voice line |
+| `FxEvents` | Start or stop a [Swarm](../10-Swarm.md) effect at a slot bone |
+| `XEvents` | Unknown numbers (`101`, `500`, `501`, …) |
+
+### MySims
+
+<MySimsSpecific />
+
+MySims stores the events as text, in the track group's `TextTracks`:
+
+```
+TextTracks[]:
+  Name                  The track's name
+  Entries[]:
+    TimeStamp           Seconds; may be negative, like -2.0 before the clip starts
+    Text
+```
+
+| Track | Text | Meaning |
+|---|---|---|
+| `expression` | `0` to `8` | The face variant from this time on |
+| `SnapEvents` | `255\|<prop>\|000\|<slot>` | Attach the model `<prop>` to the slot bone `<slot>` |
+| `SnapEvents` | `000\|<slot>\|255` | Empty the slot. The last field is `254` at the start of a clip |
+| `SoundEvents` | `<name>` | A sound bank, or a family of them (`generic_clap`, `foot_run`) |
+| `VoxEvents` | `<name>` | A family of voice banks (`vo_pokee`), one per Sim voice |
+| `FxEvents` | `<effect>;;<slot>;<command>;<n>` | `softStart`, `hardStart`, `softStop` or `hardStop` an effect at a slot bone. `<n>` is unknown (`0`, `10`) |
+| `XEvents` | A number | Unknown |
+
+A `softStop` stops the effect from making new particles, but lets the ones that are already there
+finish. A `hardStop` removes the effect right away.
+
+### Kingdom
+
+<KingdomSpecific />
+
+Kingdom doesn't use `TextTracks`. It has the same six tracks, but they're stored in the track
+group's `ExtendedData` instead, and each event is a few bytes instead of text:
+
+```
+{
+  Name                  The track's name, as a hash
+  Entries[]:
+    TimeStamp           Seconds
+    Text: u8[]
+}
+```
+
+For `expression` it's a single byte with the face variant. `SoundEvents`, `VoxEvents` and
+`XEvents` are still text, just like in MySims, but ending with a NUL.
+
+`SnapEvents` (16 bytes):
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u8 | action | `255` attach, `253` empty the slot, `0` keep holding (see below) |
+| 0x01 | u8 | | `254` at the start of a clip |
+| 0x02 | u8[2] | | Unknown |
+| 0x04 | u32 | slot | The FNV-1 32 hash of the slot bone's name |
+| 0x08 | u64 | prop | The instance of the prop's model |
+
+`FxEvents` (16 bytes):
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | effect | The FNV-1 32 hash of the effect's name |
+| 0x04 | u32 | slot | The FNV-1 32 hash of the slot bone's name |
+| 0x08 | f32 | n | MySims' last number |
+| 0x0C | u8 | soft | `1` soft, else hard |
+| 0x0D | u8 | start | `1` start, else stop |
+| 0x0E | u8[2] | | Not set |
+
+Animations that loop are often split into a `-start`, `-loop` and `-stop` clip. Only the `-start`
+clip says which prop to pick up. The `-loop` and `-stop` clips use action `0`, which means "keep
+holding whatever is already there", so they don't name a prop. For example
+`a-idle-readScroll-loop01` and `a-idle-readScroll-stop` keep holding the scroll that
+`a-idle-readScroll-start` picked up. Some props are given by the script that plays the clip
+instead.
+
+### Clip resources
+
+:::info[MySims Wii and Taco Bell]
+These files are only in MySims' Wii release and its Taco Bell release.
+:::
+
+`GameData/Global/ClipIndex.bin` and `GameData/Global/ClipResources.bin` list the files each clip
+needs before it can play. These are the sound banks, the prop and effect models, and the textures
+of the effects, so basically everything its events use. Both files are big-endian.
+
+`ClipIndex.bin` is a list of 12-byte entries, sorted by clip:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u64 | clip | The clip's instance, the FNV-1 64 hash of its name |
+| 0x08 | u32 | offset | Its list in `ClipResources.bin`, in 4-byte words |
+
+`ClipResources.bin` contains all the lists after each other. Each list starts with a u32 count.
+Every resource in it starts with a u32 kind, followed by its data:
+
+| Kind | Data | Meaning |
+|---|---|---|
+| 0 | Name field | Voice banks, one for each Sim voice. `vo_teasee` with `a.bnk` means `vo_teasee_a.bnk` to `vo_teasee_f.bnk`. The second string is the end of the first file's name |
+| 1 | Name field | A sound bank, `<name>.<extension>` |
+| 2 | u32 group, u32 instance | A model's key: group `fnv32(name)`, instance `1` |
+| 3 | u32 group, u32 instance | A texture's key: group `0`, instance `fnv32(name)` |
+| 4 | u32, u32 | Unknown |
+
+A name field is always 32 bytes: `<name>\0<extension>\0`, with `0xDD` filling up the rest. If the
+two strings need all 32 bytes, the last NUL is left out.
+
+## Unknowns
+
+- What `AccumulationFlags` does. Nine bits are set in its top half, which might be one for each
+  of the 9 values a transform can animate.
+- The number at the end of `FxEvents`, and what `XEvents` are for.
+- In Kingdom's `SnapEvents`, the bytes at 0x02 and 0x03, and byte 0x01 when it isn't `254`.
+- The name of the `ExtendedData` member that holds Kingdom's events, since it's only a hash.
+- What kind 4 is in the clip resources.
