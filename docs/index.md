@@ -39,8 +39,8 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | [Win32Model](Files/Model/Win32Model)                          | MySims/Kingdom                                          | `0xB359C791` | Only used on all windows versions                    |
 | [RevoModel](Files/Model/RevoModel)                            | MySims/Kingdom/Agents                                   | `0xF9E50586` | Only used on the Wii versions; `0x2954E734` in Agents |
 | [Material](Files/Material/MySims)                       | MySims/Kingdom                                          | `0x01D0E75D` | Material information                                 |
-| [Clip](Files/Clip)                                      | MySims/Kingdom                                          | `0x6B20C4F3` | Granny3D animation                                   |
-| Rig                                                     | MySims/Kingdom                                          | `0x8eaf13de` | Granny3D Model rig                                   |
+| [Clip](Files/Granny/Clip)                               | MySims/Kingdom                                          | `0x6B20C4F3` | Granny3D animation                                   |
+| [Rig](Files/Granny/Rig)                                 | MySims/Kingdom                                          | `0x8eaf13de` | Granny3D Model rig                                   |
 | [Str](Files/Str)                                        | MySims/Kingdom                                          |              | String file                                          |
 | [Save](Files/Save)                                      | MySims/Kingdom                                          |              | Savedata file                                        |
 | Xml                                                     | MySims/Kingdom                                          | `0xDC37E964` | Generic Xml                                          |
