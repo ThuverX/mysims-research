@@ -1,0 +1,486 @@
+# Footprint Set
+
+Footprint sets tell the router where characters can walk. There are two kinds:
+
+- **Object footprints**: a small grid under an object's model, marking the cells it blocks or makes
+  more expensive to cross.
+- **Level maps**: one big grid per level, splitting the ground into **areas**. Each area has a
+  surface type (grass, sand, water, …), and in MySims each one also holds the walk cost of its cells,
+  gameplay spots (planting, fishing and prospecting) and the router's districts. Kingdom adds a
+  separate **walk grid** with a cost per cell.
+
+| | |
+|---|---|
+| Type id | `0x2C81B60A` (FootPrintSet) in MySims, `0x8101A6EA` (FootPrintSet2) in Kingdom, `0x0EFC1A82` in Agents |
+| Key | MySims: `0x{G}!0x{G}.FootPrintSet`, where `G` is the model's group. Kingdom: `0x00000000!0x{instance}.FootPrintSet2`, the model's instance. A level map uses the level's hash in the same way |
+| Magic | None for the container. The chunk inside starts with `FPST`, then `FTPT` |
+| Byte order | Little-endian on the PC, big-endian on the Wii (see [Wii](#wii)) |
+
+## Container
+
+The file is a small table of chunks. Every file holds exactly one entry.
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | version | `1` |
+| 0x04 | u32 | unknown | `1` in every file |
+| 0x08 | u32 | unknown | `0` in every file |
+| 0x0C | u32 | unknown | `0` in every file |
+| 0x10 | u32 | entryCount | `1` |
+| 0x14 | Entry[entryCount] | entries | |
+
+Entry (24 bytes):
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u64 | instance | |
+| 0x08 | u32 | type | |
+| 0x0C | u32 | group | |
+| 0x10 | u32 | offset | Of the chunk, from the start of the file |
+| 0x14 | u32 | size | Of the chunk |
+
+## Chunk header
+
+Offsets from the start of the chunk:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | char[4] | magic | `FPST` |
+| 0x04 | u32 | version | `5` |
+| 0x08 | u32 | class | `0` an object footprint, `1` a level map at 0.2 units a cell, `2` a level map at 0.4 units a cell |
+| 0x0C | char[4] | magic | `FTPT` |
+| 0x10 | u32 | version | `5` in MySims, `10` in Kingdom and Agents |
+| 0x14 | u32 | flags | All the flags of the records after the grid, OR'd together |
+| 0x18 | u32 | width | In cells |
+| 0x1C | u32 | height | In cells |
+| 0x20 | u32 | bitsPerCell | `4` or `8` |
+| 0x24 | f32 | cornerX | Negated: cell (0, 0) starts at x = −cornerX |
+| 0x28 | f32 | cornerZ | Negated, as above |
+| 0x2C | u32 | gridBytes | Size of the grid in bytes |
+| 0x30 | u32 | recordCount | The number of records after the grid: band records for objects, areas for level maps |
+
+The class decides how the rest of the chunk reads. In MySims' Wii executable, which ships with its
+function names, `FootPrintSetResource::LoadFromBin` builds an `ObjectFootPrint` for class 0 and a
+`LevelFootPrint` for classes 1 and 2, and `FootPrint::GetScale` gives class 2 2.5 cells a unit and
+the others 5.
+
+- Class 0: every object in both games.
+- Class 1: every Kingdom level map, and MySims' 30 interiors.
+- Class 2: MySims' 15 outdoor maps (the five worlds, the eight nooks and two test levels).
+
+## Grid
+
+The grid is `width × height` cells, row by row. At 4 bits per cell, two cells share a byte, **high
+nibble first**: `01 22 22 21` is the cells `0 1 2 2 2 2 2 1`.
+
+The cells take up `ceil(width × height × bitsPerCell / 8)` bytes. When `gridBytes` is two more than
+that, the grid ends in the marker `aa aa`. This happens on a few small level maps. When `gridBytes`
+is larger but there's no marker, the rest is padding.
+
+## Object footprints
+
+After the grid come the **band records**, `recordCount` of them:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | flags | `0x02` blocked. `0x01` is set in 54 MySims objects |
+| 0x04 | u32 | value | The cost band, from `0` to `4` |
+
+**A cell's value is the index of a band record.** `ObjectFootPrint::LoadFromBin` reads the grid
+and the records in one block, and `RowColIndexToLUTEntry` returns the cell's value, which indexes
+the records. In every file, the cells run from 0 to exactly `recordCount - 1`.
+
+Kingdom's objects all have the same four records: `(0, 0) (0, 1) (0, 2) (2, 4)`. So a cell of 0 is
+clear, 1 and 2 cost more, and 3 is blocked. In MySims most objects have the same four, but some have
+`(0, 0) (1, 0) (1, 1) (1, 2) (3, 4)`, `(0, 0) (1, 0)`, a single `(0, 0)`, or seven records.
+
+The game also builds footprints for characters in code, from rectangles
+(`RowColIndexToLUTEntry_RectSet_Generic`, classes 3 and 4). Cells within 2 cells of the edge are 1,
+within 4 cells are 2, deeper in are 3, and cells outside are 0.
+
+### Placing an object footprint
+
+- **Cells are 0.2 units.**
+- Columns run along +X and rows along −Z, so row 0 is at the +Z edge.
+- The grid is centred on the **centre of the model's bounding box**, on the ground, not on the
+  model's origin. On lopsided models, centring on the bounds fits far better than centring on the
+  origin.
+- In object footprints, `cornerX` and `cornerZ` are about half the grid's size.
+  `FootPrint::XYPosToLUTEntry` adds them to a position before scaling it to cells, so they are the
+  grid's corner in the object's own space.
+
+## Level maps
+
+Each cell of a level map holds an **area number**, and each area has a record. Area 0 is the margin
+around every map. MySims' five big worlds, its two test worlds and Kingdom's 14 islands use 8 bits
+per cell. The rest (nooks, interiors, the tutorial island, the door world) use 4, so they have at
+most 16 areas.
+
+A level map has a few extra header words between the chunk header and the grid:
+
+| Game | Words | Grid starts at |
+|---|---|---|
+| MySims (`FTPT` version 5) | 4: the [router](#router-mysims)'s sizes | 0x44 |
+| Kingdom (`FTPT` version 10) | 13: the [walk grid](#walk-grid-kingdom)'s sizes | 0x68 |
+
+After the grid come `recordCount` area records, and after those MySims' router or Kingdom's walk
+grid. The parts fill the chunk exactly.
+
+### Placing a level map
+
+Cell (0, 0) is at world (−cornerX, −cornerZ). Columns run along +X and **rows along +Z**. In
+MySims, a world's map is keyed by its level piece's name hash and moves with the piece's position.
+The cell size comes from the class: 0.2 units for class 1 and 0.4 units for class 2.
+
+### Surface types
+
+| Value | Surface |
+|---|---|
+| 1 | Grass |
+| 2 | Water |
+| 3 | LakeWater |
+| 4 | woodfloor |
+| 5 | wooddeck |
+| 6 | cement |
+| 7 | marble |
+| 8 | carpet |
+| 9 | linoleum |
+| 10 | gravel |
+| 11 | snow |
+| 12 | sand |
+| 13 | Ocean |
+
+These are the `SurfaceTypes` in `GameData/Effects/effectSetting.xml`, in order from 1. A world's
+`SurfaceTypeAmbients` gives 13 the ocean's sound and 2 a stream's. Kingdom also uses 14 and 15,
+which aren't named. The build tool's `BuildData/AssetGenerator/AssetMap.xml` lists every level map
+with its area count as `LUTSize` and its default ground as `surfaceType`.
+
+### Area (MySims, 32 bytes)
+
+<MySimsSpecific />
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | flags | `0x02` blocked, `0x08` a gameplay spot. `0x04` and `0x100` are always set |
+| 0x04 | u32 | surfaceType | See [Surface types](#surface-types) |
+| 0x08 | u32 | spotKind | With flag `0x08`: `0` planting, `2` fishing, `3` prospecting. Otherwise `0` |
+| 0x0C | u32 | spotName | The [FNV-1 32](../FNV) hash of the spot's name, like `Classic_Garden1`, `Forest_Plantable3` or `Desert_Prospecting5`. `0` without flag `0x08` |
+| 0x10 | s32 | barrierRegion | `-1` for none, else the region behind a barrier |
+| 0x14 | u32 | district | The router's district, `0` for the margin and on small maps |
+| 0x18 | s32 | gateway | `-1` for none, else the gateway between two districts that this area is part of |
+| 0x1C | u32 | walkValue | The cost of walking here, see below |
+
+**Spots.** The spot names are the ones the Lua scripts hash with `CodeGetHash`
+(`MineralChemistry.lua`, `PlantChemistry.lua`). The `spawncoords` that `MineralChemistry.lua` gives
+for each fishing and prospecting spot fall inside that spot's area, give or take a cell. One name can mark several
+gardens. `Forest_Plantable3` marks three, 32 units apart, which is why `Tree.lua` only searches 24
+units for a free planter in the forest (its comment mentions two gardens with the same plantable ID
+close together). Each nook has its spot: a prospecting area where there's a crystal, and a
+planting area in the others. `Player_Interaction_Prospect:Test` only offers prospecting where
+`CodeIsValidPlantablePos(x, y, z, 3)` holds, so without these areas the crystals couldn't be used.
+
+**Barrier regions.** This is the number the game reads with `GetBarrierIdxAtObjPosition` and
+checks against `WorldBase:IsBarrierLocked`. An object in that region can't be used while the
+barrier with that `BarrierIdx` stands (`InteractionUtils.lua`). The forest has regions 0 to 4, each
+by one of its five barriers. The desert and junkyard have regions too, but none of their barriers
+has a `BarrierIdx`, so those regions only serve `Tree.lua`, which matches a garden to the player
+only on the same side.
+
+**Walk values.** `1024` is blocked (exactly the areas flagged `0x02`). `128` touches a blocked
+area, `64` is one cell further, and anything else has its surface's value (see
+[Walk values](#walk-values)). MySims keeps per area what Kingdom keeps per cell, splitting the
+bands around blocked areas into areas of their own.
+
+### Router (MySims)
+
+The rest of a MySims level map is the data of its hierarchical router (`PathPlanner::Router`). The
+four header words give the sizes of its parts:
+
+| Word | Meaning |
+|---|---|
+| 0 | `mixedWords`: `ceil(width / 5 × height / 5 / 32)` |
+| 1 | `districtCount`: the highest district + 1 |
+| 2 | `gatewayCount` |
+| 3 | `gatewayListLength`: twice the gateway count, as each gateway is in two lists |
+
+Maps without districts have `1, 0, 0`: one district at the map's centre, with no gateways. The town
+has 7 districts and 9 gateways, the forest 10 and 6, and the desert 8 and 7.
+
+After the areas:
+
+| Type | Name | Notes |
+|---|---|---|
+| u32[mixedWords] | mixedBlocks | A bit per **major cell** of 5 × 5 map cells, see below |
+| District[districtCount] | districts | 16 bytes each |
+| Gateway[gatewayCount] | gateways | 16 bytes each |
+| u32[gatewayListLength] | gatewayLists | The districts' lists of gateways, end to end |
+
+Major cell `i` (major row × (width / 5) + column) is bit `i % 32` of word `i / 32`, low bit first
+(`Router::IsBitSet`). **A set bit** makes the router work in that block's 25 cells, each costing
+its area's walk value. **A clear block** counts as one cell, costing 5 × the walk value of its
+centre cell (2, 2). A bit is set exactly where the block's cells hold more than one walk value.
+Objects' costs are added on top, and above 960 a cell is blocked.
+
+District:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | row | A cell inside the district (most of the time) |
+| 0x04 | u32 | column | |
+| 0x08 | u32 | first | Where its gateways start in `gatewayLists` |
+| 0x0C | u32 | count | How many gateways it has |
+
+Gateway:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | row | A cell inside the gateway (most of the time) |
+| 0x04 | u32 | column | |
+| 0x08 | u32 | districtA | The two districts it joins. Both list it |
+| 0x0C | u32 | districtB | |
+
+Each gateway's areas lie in the two districts it joins and touch across their border. At three of
+the desert's seven gateways, they reach into a third district as well. Nothing in
+the data names the districts. In the town, for example, district 3 is the centre with the town
+hall, hotel and florist, and district 4 is the station with the barriers to the desert and the
+nook.
+
+### Area (Kingdom, 28 bytes)
+
+<KingdomSpecific />
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | flags | `0x02` blocked, `0x08` a fishing spot. `0x04` and `0x20` are always set. `0x10` is unknown |
+| 0x04 | u32 | surfaceType | See [Surface types](#surface-types) |
+| 0x08 | u8[16] | | Zero |
+| 0x18 | u32 | | `0xFFFFFFFF` |
+
+`0x08` and `0x10` only show up on the 14 islands. The areas with `0x08` are small, at sea level and
+mostly water, and every fishing bucket stands within 2.4 units of one, while every mining rock
+stands 10 or more units away. The one exception is `lvl-routingjunction`, a copy of Cowboy
+Junction that has buckets but no `0x08` areas. Every cell of a blocked area is blocked in the walk grid, and every
+other cell is open.
+
+### Walk grid (Kingdom)
+
+The rest of a Kingdom level map is a **walk grid**: walk costs in a three-level pyramid. The finest
+level has 0.2-unit cells, followed by one at a third of its size and one at a ninth. Cowboy
+Junction's levels are 504 × 522, 168 × 174 and 56 × 58.
+
+The 13 header words:
+
+| Word | Meaning |
+|---|---|
+| 0, 1 | The finest level's width and height |
+| 2, 3 | f32: the grid's corner, negated, like the map's |
+| 4 | `ceil(coarsest cells × 5 / 16)`. No such data follows in the file |
+| 5, 6, 7 | Unknown, always `1, 0, 0` |
+| 8 | `walkCells`: the cells in all three levels together |
+| 9 | The records' size in u16s (records × 6) |
+| 10 | `ceil(walkCells / 32)`: u32s for a bit per cell |
+| 11, 12 | The default ground's surface type and walk value: `1, 20` (Grass) on most islands. The same `surfaceType` as in `AssetMap.xml` |
+
+After the areas, in order:
+
+| Type | Name | Notes |
+|---|---|---|
+| u32[] | mixedCells | A bit per cell of the two coarse levels, coarsest first, low bit first. Set where a coarse cell's 3 × 3 children differ |
+| u32[2] | unknown | Between 160 and 332 |
+| u8[8] | | Zero |
+| u16[walkCells] | cells | Coarsest level first, row by row. A walk value, or a record index where the cell's bit in `recordCells` is set |
+| Record[word 9 / 6] | records | 12 bytes each |
+| u32[word 10] | recordCells | A bit per cell, low bit first, in the cells' order |
+
+Record:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u16 | cost | Like a cell's |
+| 0x02 | u8 | unknown | `0` |
+| 0x03 | u8 | buildHeight | Inside a buildable region: the region's height map at this cell (`255` not buildable) |
+| 0x04 | u8[8] | | Zero |
+
+The records cover every cell of the islands' buildable regions. A walk grid cell (x, z) is the build
+grid's 0.2-unit voxel (x − word 2 / 0.2, z − word 3 / 0.2), and at exactly that offset every
+record's build height equals the region's height map.
+
+### Walk values
+
+| Surface | Value |
+|---|---|
+| cement | 4 |
+| woodfloor, wooddeck | 8 |
+| marble, carpet, linoleum | 12 |
+| gravel, type 15 | 16 |
+| Grass | 20 |
+| sand | 24 |
+| Water, LakeWater | 28 |
+| Ocean, type 14 | 4096 (blocked) |
+
+These are the values on Kingdom's walk grids. MySims uses the same scale, with 1024 for blocked
+areas. In MySims the router adds them up as path costs, so characters prefer paved paths and decks
+over grass, sand and water. On Kingdom's walk grids, every open cell next to a blocked one is `512`,
+and cells two away are `256`. These are clearance bands around obstacles.
+
+Kingdom's walk grids are baked from the level's own objects, not the objects the vault places.
+Trees, fishing buckets, mining rocks and other vault objects aren't on them, so the game must add
+those at run time.
+
+## Wii
+
+Footprints on the Wii are **big-endian**. In MySims and Kingdom the magics are stored as words, so
+they read backwards: `TSPF` and `TPTF`. Kingdom's Wii level maps match the PC's, but one level
+differs slightly.
+
+In a Wii walk grid the u16 cells and record costs are big-endian, and so are the u32 words of the
+record bits: cell `i`'s bit is bit `i % 8` of byte `(i / 32) × 4 + 3 − (i % 32) / 8`. A record's
+build height is byte 2 instead of byte 3.
+
+### MySims Agents
+
+Agents (`footprintset`, type `0x0EFC1A82`) stores the `FPST` chunk on its own, with **no
+container**. It's big-endian, but its magics are written as bytes (`FPST`, `FTPT`, not reversed).
+`FTPT` is version 10, as in Kingdom.
+
+- Each of its 95 levels has a level map (class 1) in Kingdom's layout, with a walk grid. The
+  difference is that the walk grid has no two unknown words and 8 zero bytes before its cells.
+- **Surfaces are name hashes**, the [FNV](../FNV) 32 hash of the surface's name instead of a
+  number. The vault's name table names all 23: `grass`, `snow`, `snowdrift`, `ice`, `water`,
+  `lakewater`, `ocean`, `waterfall`, `swamp`, `lava`, `dirt`, `gravel`, `stone`, `marble`,
+  `cement`, `metal`, `wooddeck`, `woodfloor`, `squeakywood`, `carpet`, `linoleum`,
+  `tobor_stone`, `tobor_metal`. The same hashes are used for the surfaces of Agents' collision.
+
+## Pattern
+
+For the PC files (little-endian). On the Wii, add `#pragma endian big`; the magics then show
+reversed. For MySims Agents, also delete the two fields marked "not in Agents" and the last two
+lines, and place the chunk at the start instead: `FootPrint footprint @ 0x00;`.
+
+```cpp
+import type.base;
+
+struct Entry {
+    type::Hex<u64> instance;
+    type::Hex<u32> type;
+    type::Hex<u32> group;
+    u32 offset;
+    u32 size;
+};
+
+struct BandRecord {
+    type::Hex<u32> flags;   // 0x02 blocked
+    u32 value;
+};
+
+struct MySimsArea {
+    type::Hex<u32> flags;   // 0x02 blocked, 0x08 spot
+    u32 surfaceType;
+    u32 spotKind;           // 0 planting, 2 fishing, 3 prospecting
+    type::Hex<u32> spotName; // FNV-1 32
+    s32 barrierRegion;
+    u32 district;
+    s32 gateway;
+    u32 walkValue;
+};
+
+struct District {
+    u32 row;
+    u32 column;
+    u32 first;
+    u32 count;
+};
+
+struct Gateway {
+    u32 row;
+    u32 column;
+    u32 districtA;
+    u32 districtB;
+};
+
+struct KingdomArea {
+    type::Hex<u32> flags;   // 0x02 blocked, 0x08 fishing spot
+    u32 surfaceType;
+    padding[16];
+    type::Hex<u32> end;     // 0xFFFFFFFF
+};
+
+struct WalkRecord {
+    u16 cost;
+    u8 unknown;
+    u8 buildHeight;
+    padding[8];
+};
+
+struct FootPrint {
+    char magic[4];          // FPST
+    u32 version;            // 5
+    u32 footprintClass;     // 0 object, 1 level map (0.2), 2 level map (0.4)
+    char magic2[4];         // FTPT
+    u32 ftptVersion;        // 5 MySims, 10 Kingdom
+    type::Hex<u32> flags;
+    u32 width;
+    u32 height;
+    u32 bitsPerCell;
+    float cornerX;
+    float cornerZ;
+    u32 gridBytes;
+    u32 recordCount;
+
+    if (footprintClass == 0) {
+        u8 grid[gridBytes];
+        BandRecord bands[recordCount];
+    } else if (ftptVersion == 5) {
+        u32 mixedWords;
+        u32 districtCount;
+        u32 gatewayCount;
+        u32 gatewayListLength;
+        u8 grid[gridBytes];
+        MySimsArea areas[recordCount];
+        type::Hex<u32> mixedBlocks[mixedWords];
+        District districts[districtCount];
+        Gateway gateways[gatewayCount];
+        u32 gatewayLists[gatewayListLength];
+    } else {
+        u32 walkWidth;
+        u32 walkHeight;
+        float walkCornerX;
+        float walkCornerZ;
+        u32 coarseWords;
+        u32 unknown[3];
+        u32 walkCells;
+        u32 recordHalfwords;
+        u32 recordBitWords;
+        u32 defaultSurface;
+        u32 defaultWalkValue;
+        u8 grid[gridBytes];
+        KingdomArea areas[recordCount];
+        type::Hex<u32> mixedCells[(walkCells - walkWidth * walkHeight + 31) / 32];
+        u32 unknown2[2];    // not in Agents
+        padding[8];         // not in Agents
+        u16 cells[walkCells];
+        WalkRecord records[recordHalfwords / 6];
+        type::Hex<u32> recordCells[recordBitWords];
+    }
+};
+
+struct FootPrintSet {
+    u32 version;
+    u32 unknown0;
+    u32 unknown1;
+    u32 unknown2;
+    u32 entryCount;
+    Entry entries[entryCount];
+};
+
+FootPrintSet file @ 0x00;
+FootPrint footprint @ file.entries[0].offset;
+```
+
+## Unknowns
+
+- The container's three words after the version (`1, 0, 0` in every file).
+- What the router does with object band records' flags and values (`ObjectFootPrint::GetWeightedCost`).
+- In MySims' areas, flag `0x80`. In Kingdom's, flag `0x10`, which mostly marks areas lower down.
+- Kingdom's walk grid: header words 5–7, the two words before its cells, the records' byte at `0x02`,
+  and what the game does with the walk values.

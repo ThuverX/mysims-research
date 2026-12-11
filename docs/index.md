@@ -50,7 +50,7 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | Lua                                                     | [MySims](Files/Lua/MySims)/[Kingdom](Files/Lua/Kingdom) | `0x474999B4` | Scripts                                              |
 | [Fx](Files/Shader)                                      | MySims/Kingdom                                          | `0x6B772503` | Shader file                                          |
 | [Swarm](Files/Swarm)                                    | MySims/Kingdom                                          | `0xCF60795E` | Particle effects                                     |
-| [FootprintSet](Files/FootprintSet)                      | MySims/Kingdom                                          | `0x2C81B60A` | Pathfinding information                              |
+| [FootprintSet](Files/FootprintSet)                      | MySims                                                  | `0x2C81B60A` | Pathfinding information                              |
 | [MaterialSet](Files/Material/MySims#material-set)       | MySims/Kingdom                                          | `0x02019972` | List of materials                                    |
 | [DDS](https://en.wikipedia.org/wiki/DirectDraw_Surface) | MySims/Kingdom                                          | `0x00B2D882` | Texture file                                         |
 | [TTF](https://en.wikipedia.org/wiki/TrueType)           | MySims/Kingdom                                          | `0xFD72D418` | TrueType font file                                   |
@@ -70,7 +70,7 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | Slot Binary                                             | Kingdom                                                 | `0x487bf9e4` | Object slot information                              |
 | Snap Binary                                             | Kingdom                                                 | `0xb70f1cea` |                                                      |
 | [Level Binary](Files/Level/LevelBin)                    | Kingdom                                                 | `0x58969018` | Level definition                                     |
-| FootprintSet2                                           | Kingdom                                                 | `0x8101a6ea` | Pathfinding information                              |
+| [FootprintSet2](Files/FootprintSet)                     | Kingdom                                                 | `0x8101a6ea` | Pathfinding information                              |
 | LightSet Binary                                         | Kingdom                                                 | `0x50002128` | List of light information                            |
 | Object Grid Volume Binary                               | Kingdom                                                 | `0xd00decf5` |                                                      |
 | Buildable Region Binary                                 | Kingdom                                                 | `0xc84acd30` | Building information                                 |
