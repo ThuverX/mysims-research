@@ -44,7 +44,7 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | [Str](Files/Str)                                        | MySims/Kingdom                                          |              | String file                                          |
 | [Save](Files/Save)                                      | MySims/Kingdom                                          |              | Savedata file                                        |
 | Xml                                                     | MySims/Kingdom                                          | `0xDC37E964` | Generic Xml                                          |
-| Physics                                                 | MySims/Kingdom                                          | `0xD5988020` | Havok baked physics                                  |
+| [Physics](Files/Physics/Havok)                          | MySims/Kingdom                                          | `0xD5988020` | Havok baked physics                                  |
 | [Big](Files/Apt/Big)                                    | MySims/Kingdom                                          | `0x5BCA8C06` | EA's big file format                                 |
 | [Bnk](Files/Bnk)                                        | MySims/Kingdom                                          | `0xB6B5C271` | Audio bank                                           |
 | Lua                                                     | [MySims](Files/Lua/MySims)/[Kingdom](Files/Lua/Kingdom) | `0x474999B4` | Scripts                                              |
