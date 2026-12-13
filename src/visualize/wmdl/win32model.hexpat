@@ -1,40 +1,3 @@
-# Win32 Model
-
-Specific model files used only in the windows version of MySims. We don't know their exact extension, but the Taco Bell version refers to them as Win32Models. They can contain a list of models and a list of [drawables](#drawables).
-
-The Wii releases use [RevoModel](./RevoModel) instead, which holds the same data in a shape the Wii's GPU draws from directly.
-
-## Drawables
-Drawables are parts of a model that share the same material. They contain a reference to a [Material](../Material/MySims), a vertex list, and a face list.
-
-### Vertex keys
-Vertices are read using a list of vertex keys, which tell the engine how the vertices should be read. This is done for space optimization.
-
-```c
-enum VertexKeySize : u8 {
-    kFloat2 = 1,            // used by uv's
-    kFloat3 = 2,            // used by position, normal and weights
-    kU32 = 4                // used by vertex groups
-};
-
-enum VertexKeyIndex : u8 {
-    kPosition = 0,          // Vector3
-    kNormal = 1,            // Vector3
-    kUv = 2,                // Vector2
-    kBoneGroups = 3,        // 4 u8's
-    kWeight = 4,            // Vector3
-};
-
-struct VertexKey {
-    u32 offset;
-    VertexKeySize size;
-    VertexKeyIndex index;
-    u8 subIndex;
-};
-```
-
-## Model Pattern
-```cpp
 import type.base;
 import std.string;
 
@@ -143,4 +106,3 @@ struct WindowsModel {
 };
 
 WindowsModel file @ $;
-```

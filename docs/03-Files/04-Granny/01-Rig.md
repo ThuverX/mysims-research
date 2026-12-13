@@ -1,3 +1,8 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/granny/granny.hexpat';
+import { showGranny } from '/src/visualize/granny/showGranny';
+
 # Rig
 
 Rigs are the skeletons used by models and animations. They are [Granny](./index.md) files, and
@@ -37,7 +42,7 @@ Despite the name, `InverseWorldTransform` is the inverse of the bone's **local**
 of its world transform. Only 4 bones in all the MySims and Kingdom rigs don't follow this.
 
 The rest pose is also the bind pose of the models that use the rig. See
-[Win32 Model](../02-Model/01-Win32Model.md) and [RevoModel](../02-Model/02-RevoModel.md).
+[Win32 Model](../02-Model/01-Win32Model.mdx) and [RevoModel](../02-Model/02-RevoModel.md).
 
 ## Bone names
 
@@ -47,6 +52,10 @@ hash, like all their other strings.
 Kingdom's rigs do also have their bone names as text, in their `ExtendedData`. It's a list of names
 with a NUL after each. You can use them to name the bones, and also the tracks in the clips, since
 those use the same hashes.
+
+## Pattern & Preview
+
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/skeleton-rig.rig')} visualize={showGranny} className="preview-tall" />
 
 ## Which rig does a clip use?
 

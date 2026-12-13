@@ -1,0 +1,102 @@
+.tool {
+	display: grid;
+	gap: 1rem;
+	margin-bottom: var(--ifm-leading);
+}
+
+.panel {
+	display: grid;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 1rem;
+	border: 1px solid var(--ifm-color-emphasis-300);
+	border-radius: var(--ifm-global-radius);
+}
+
+.title {
+	font-weight: var(--ifm-font-weight-bold);
+}
+
+.input {
+	width: 100%;
+	min-width: 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--ifm-color-emphasis-300);
+	border-radius: var(--ifm-global-radius);
+	background: var(--ifm-background-color);
+	color: var(--ifm-font-color-base);
+	font: inherit;
+}
+
+.input:focus-visible {
+	outline: 2px solid var(--ifm-color-primary);
+	outline-offset: -1px;
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.9rem;
+}
+
+.output {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.outputLabel {
+	flex: none;
+	width: 3.5rem;
+}
+
+.outputValue {
+	flex: 1;
+	min-width: 0;
+	padding: 0.35rem 0.6rem;
+	overflow-wrap: anywhere;
+}
+
+.form {
+	display: grid;
+	gap: 0.75rem;
+}
+
+.search {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.search button {
+	flex: none;
+}
+
+.result:empty {
+	display: none;
+}
+
+.matches {
+	max-height: 20rem;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.matches li {
+	display: grid;
+	margin: 0;
+	padding: 0.4rem 0;
+	border-top: 1px solid var(--ifm-color-emphasis-200);
+	overflow-wrap: anywhere;
+}
+
+.matches li:first-child {
+	border-top: 0;
+}
+
+.matches small {
+	color: var(--ifm-color-emphasis-700);
+	font-family: var(--ifm-font-family-monospace);
+}

@@ -1,0 +1,26 @@
+.container {
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(320px, 70%);
+  padding: 6px 10px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  background: var(--ifm-background-surface-color);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 20%);
+  color: var(--ifm-font-color-base);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+.tooltip::first-line {
+  font-weight: 600;
+}
