@@ -1,3 +1,10 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import schemaPattern from '!!raw-loader!/src/visualize/vault/vlt.hexpat';
+import { showSchema } from '/src/visualize/vault/showSchema';
+import collectionsPattern from '!!raw-loader!/src/visualize/vault/bin.hexpat';
+import { showCollections } from '/src/visualize/vault/showCollections';
+
 # Vault
 
 <KingdomSpecific />
@@ -140,6 +147,10 @@ The last class's trailer runs to the end of the file. Trailers hold pairs of u32
 fields refer to (e.g. `fishingcursor` → `gesture`, `character` → `cas_asset` and `reward`). Some pairs start with a
 different word (`inventory`: `0x6DA9159F`, `resource`).
 
+### Pattern & Preview
+
+<PatternVisualizer pattern={schemaPattern} file={useBaseUrl('/samples/example.vlt')} visualize={showSchema} className="preview-tall" />
+
 ## `.bin` (collections)
 
 ### Header
@@ -203,185 +214,9 @@ The string table comes after the last collection:
 Not every hash is the hash of its text. In `attribdb`, 1,041 of 1,201 entries are. The other 160 are an empty string
 with hash 0 and 159 strings like `[00030]`, whose hashes are something else.
 
-## Patterns
+### Pattern & Preview
 
-[ImHex](https://imhex.werwolv.net/) patterns for both files. Load each pattern on its own file type.
-
-### `.vlt`
-
-The class trailers are found with the search described in [Classes](#classes).
-
-```cpp
-import std.core;
-import std.mem;
-import type.base;
-
-struct VltHeader {
-    u32 endian;
-    char magic[4]; // TLAV
-    u32 version;   // 3
-    u32 size;
-    u32 classCount;
-    u32 typeCount;
-    padding[16];
-};
-
-struct VltType {
-    type::Hex<u32> typeHash;
-    u16 size;
-    u16 flags;
-    u16 align;
-    u16 memberCount;
-    padding[28];
-};
-
-// The member arrays of one type. Empty for types without members.
-struct VltMembers {
-    u32 typeIndex = std::core::array_index();
-    u16 m = std::mem::read_unsigned(0x28 + typeIndex * 40 + 0x0A, 2);
-    type::Hex<u32> names[m];
-    u16 typeIndices[m];
-    u16 counts[m];
-};
-
-struct VltField {
-    type::Hex<u32> field;
-    type::Hex<u32> typeHash;
-    u16 size;
-    type::Hex<u16> flags;
-    u16 count;
-    u16 align;
-    u16 typeIndex;
-    padding[14];
-};
-
-fn is_known_type(u32 hash) {
-    u32 typeCount = std::mem::read_unsigned(0x14, 4);
-    for (u32 i = 0, i < typeCount, i = i + 1) {
-        if (std::mem::read_unsigned(0x28 + i * 40, 4) == hash)
-            return true;
-    }
-    return false;
-};
-
-fn is_class_start(u128 at) {
-    if (at + 48 > std::mem::size()) return true; // stop at the end of the file
-    if (std::mem::read_unsigned(at, 4) == 0) return false;
-    if (std::mem::read_unsigned(at + 4, 2) != 0) return false;
-    if (std::mem::read_unsigned(at + 12, 4) != 0) return false;
-    if (std::mem::read_unsigned(at + 8, 2) == 0) return true;
-    return is_known_type(std::mem::read_unsigned(at + 44, 4));
-};
-
-struct VltClass {
-    u32 classIndex = std::core::array_index();
-    type::Hex<u32> classKey;
-    u32 unk0;
-    u16 fieldCount;
-    u16 unk1;
-    padding[28];
-    VltField fields[fieldCount];
-    if (classIndex + 1 < std::mem::read_unsigned(0x10, 4))
-        u64 trailer[while(!is_class_start($))];
-    else
-        u8 trailer[while(!std::mem::eof())];
-};
-
-struct VltFile {
-    VltHeader header;
-    VltType types[header.typeCount];
-    VltMembers members[header.typeCount];
-    u64 classPointers[header.classCount];
-    VltClass classes[header.classCount];
-};
-
-VltFile file @ 0x00;
-```
-
-### `.bin`
-
-Dynamic array elements need the logic described in [Dynamic arrays](#dynamic-arrays), so this pattern shows the raw
-entries and data. Each string table entry shows the string it points at.
-
-```cpp
-import std.mem;
-import std.string;
-import type.base;
-
-struct BinHeader {
-    u32 endian;
-    char magic[4]; // NIBV
-    u32 version;   // 5
-    u32 collectionCount;
-    u32 unk0;
-    u32;
-    u32 unk1;
-    u32;
-    u32 stringCount;
-    u32;
-    u32 unk2;
-    padding[0x144 - 0x2C];
-};
-
-struct Entry {
-    type::Hex<u32> field;
-    u8 value[4];
-};
-
-struct Collection {
-    type::Hex<u32> key;
-    type::Hex<u32> vault;
-    type::Hex<u32> classKey;
-    type::Hex<u32> parentKey;
-    type::Hex<u16> flags;
-    u16 unk0;
-    u32;
-    u16 unk1;
-    u16 unk2;
-    u16 entryCount;
-    u16 entryCapacity;
-    u16 dataUsed;
-    u16 dataCapacity;
-    Entry entries[entryCapacity];
-    u8 data[dataCapacity];
-};
-
-// An index entry, with the string it points at.
-struct StringEntry {
-    type::Hex<u32> hash;
-    u32 offset;
-    u32 stringCount = std::mem::read_unsigned(0x20, 4);
-    std::string::NullString text @ addressof(parent) + stringCount * 8 + offset;
-};
-
-// The end of the text: past the string with the highest offset.
-fn text_end(u128 index, u32 count) {
-    u128 base = index + count * 8;
-    u32 last = 0;
-    for (u32 i = 0, i < count, i = i + 1) {
-        u32 offset = std::mem::read_unsigned(index + i * 8 + 4, 4);
-        if (offset > last) last = offset;
-    }
-    u128 at = base + last;
-    while (std::mem::read_unsigned(at, 1) != 0) at = at + 1;
-    return at + 1;
-};
-
-struct StringTable {
-    u32 count = parent.header.stringCount;
-    StringEntry index[count];
-    u8 text[text_end(addressof(index), count) - $];
-    u8 tail[while(!std::mem::eof())];
-};
-
-struct BinFile {
-    BinHeader header;
-    Collection collections[header.collectionCount];
-    StringTable strings;
-};
-
-BinFile file @ 0x00;
-```
+<PatternVisualizer pattern={collectionsPattern} file={useBaseUrl('/samples/example.bin')} visualize={showCollections} className="preview-tall" />
 
 ## Values
 

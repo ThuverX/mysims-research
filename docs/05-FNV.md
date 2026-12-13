@@ -1,5 +1,11 @@
+import { FnvTool } from '/src/components/FnvTool';
+
 # FNV
 [Fowler–Noll–Vo](https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function) or FNV is the hashing system used by MySims to hash various names.
+
+## Create and look up hashes
+
+<FnvTool />
 
 ## FNV32 vs FNV64
 MySims specifically used FNV32 for uint32's and FNV64 for uint64's. In practice this means shaders names and groups use FNV32 while instances use FNV64.

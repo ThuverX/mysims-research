@@ -1,3 +1,8 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/granny/granny.hexpat';
+import { showGranny } from '/src/visualize/granny/showGranny';
+
 # Clip
 
 Clips are the animations of the game, stored as [Granny](./index.md) files. Besides the movement of
@@ -267,6 +272,10 @@ Every resource in it starts with a u32 kind, followed by its data:
 
 A name field is always 32 bytes: `<name>\0<extension>\0`, with `0xDD` filling up the rest. If the
 two strings need all 32 bytes, the last NUL is left out.
+
+## Pattern & Preview
+
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/a-jumpingJacks-loop.clip')} visualize={showGranny} className="preview-tall" />
 
 ## Unknowns
 

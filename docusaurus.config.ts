@@ -81,7 +81,14 @@ const config: Config = {
 					],
 				}
 			],
-			copyright: `Copyright © ${new Date().getFullYear()} ThuverX`,
+			copyright: `
+				<div>Copyright © ${new Date().getFullYear()} ThuverX</div>
+				<small>
+					Unofficial fan research project, not affiliated with or endorsed by Electronic Arts.
+					MySims, its file formats and the sample files used in previews belong to EA and are shown for illustration and research only.
+					<a class="footer__link-item" style="text-decoration: underline" href="/mysims-research/#disclaimer">Full disclaimer</a>
+				</small>
+			`,
 		},
 		prism: {
 			theme: prismThemes.github,

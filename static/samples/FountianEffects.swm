@@ -1,0 +1,99 @@
+#
+# Fountian effects for Sims Wii
+# 
+#
+
+# created by Kelly riley kriley@maxis.com
+
+# Textures used in this file:
+# 
+
+
+ 
+timeline realTime
+#namespace test
+
+
+
+
+#---------------------------------------------------------------------------
+# annotation: fountian water just the spouting		  
+#---------------------------------------------------------------------------
+
+
+particles liquid-fountian-fishSpew-medium
+   life .5 .2
+   emit -dir (0, 0, 0.6) (.3, .3, .3) -speed 5.5 .5
+   source -circle .1
+   rate 60
+   stretch 2.3
+   #color (.99, 1, .99)
+   #color255 (136, 181, 219)
+   #color255 (187, 213, 245)  
+   #color255 (208, 232, 255)
+   #color255 (78, 157, 177) 
+   color255  (199, 244, 255)
+   colorNight255 (136, 181, 219) #(105, 135, 255)
+   alpha  .9 .9 .9 .9 .9  0
+   #alphaNight .7 .7 .7 .7 .7 0
+   size .01 .3 .3 .3 
+   force -gravity 22 -drag 2 -wind (0, 0, -1) .3
+   texture effects-liquid-waterDrop -light 
+end
+
+
+particles liquid-fountian-fishSpew-small
+   life .4 .2
+   emit -dir (0,0,.5) (.3, .3, .3)   -speed 7 .3
+   source -circle .07
+   rate 40
+   alpha  1 .8 0
+   alphaNight .7 .5  0 
+   colorNight255 (204, 218, 239)
+   stretch 1.2
+   size .1  .3 .4
+   force -gravity 37 -drag 4
+   texture effects-liquid-poolSplash -light 
+end
+
+
+
+effect liquid-fountian-fishSpew
+   particles liquid-fountian-fishSpew-small      
+   particles liquid-fountian-fishSpew-medium
+end
+
+
+#---------------------------------------------------------------------------
+# ripples underneath the fountian 		  
+#---------------------------------------------------------------------------
+
+
+
+particles liquid-fountain-ripples
+   life 2
+   source -circle .7 -offset (0, .5, -.4 )
+   rate 4 #-single 1
+   emit -speed .5 -dir (0, 0, 0) (1, 0, 1)
+   alpha  0 1 .7 .7 .7   0
+   size .2 .4 .5 .7 .9 1 1.1 -vary .2
+   align ground
+   stretch .5
+   rotate -.125 .125  -vary 1
+   force -drag .35
+   texture effects-liquid-waterRipples  -draw decal
+end
+
+
+
+
+effect liquid-fountain-ripples
+   particles liquid-fountain-ripples
+end
+
+
+
+
+#end # namespace  
+end # timeline realTime
+ 

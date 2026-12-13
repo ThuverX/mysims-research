@@ -52,3 +52,12 @@
 	}
 }
 
+
+/* Previews of the pattern visualizer that need more room than it gives them, or less. */
+.preview-tall .imv-canvas {
+	height: 440px;
+}
+
+.preview-short .imv-canvas {
+	height: 200px;
+}

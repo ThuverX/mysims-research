@@ -1,3 +1,6 @@
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/levelBin/levelBin.hexpat';
+
 # Level Bin
 
 <KingdomSpecific />
@@ -10,7 +13,7 @@ Level bins have the type `0x58969018` and are found under `GameData/Levels/`. Al
 
 A level is made of two kinds of models:
 
-- **Base models**: the level's base geometry. Each one is a [Win32 Model](../02-Model/01-Win32Model.md) instance, drawn once at the origin with no transform.
+- **Base models**: the level's base geometry. Each one is a [Win32 Model](../02-Model/01-Win32Model.mdx) instance, drawn once at the origin with no transform.
 - **Objects**: models placed with a position, rotation and scale. Each one can also swap some of its materials for others.
 
 The file ends right after the last object. There is no padding or trailing data.
@@ -37,52 +40,9 @@ These files have the same instance (group `0`) as the level bin:
 | Physics | `0xD5988020` | The level's collision. Each base model also has a Physics file with that model's instance |
 | BuildableRegionBin | `0xC84ACD30` | The areas the player can build in |
 
-## Pattern
+## Pattern & Preview
 
-```cpp
-import type.base;
-
-struct Vector3 {
-    float x;
-    float y;
-    float z;
-};
-
-struct MaterialOverride {
-    type::Hex<u64> original;    // material instance used by the model
-    type::Hex<u64> replacement; // material instance to use instead
-};
-
-struct LevelObject {
-    type::Hex<u64> model;   // Win32 Model instance
-    Vector3 position;
-    Vector3 rotation;       // Euler angles, in degrees
-    Vector3 scale;
-    u32 overrideCount;
-    MaterialOverride overrides[overrideCount];
-};
-
-struct LevelBinFile {
-    char magic[4];          // LLMF
-    u32 version;            // 2
-    float startPosX;
-    float startPosZ;
-    u32 cellSizeX;
-    u32 cellSizeZ;
-    u32 numCellsX;
-    u32 numCellsZ;
-    float unknown0;
-    float unknown1;
-    u32 modelCount;
-    u32 objectCount;
-    Vector3 boundsMin;
-    Vector3 boundsMax;
-    type::Hex<u64> models[modelCount];  // base models, drawn at the origin
-    LevelObject objects[objectCount];
-};
-
-LevelBinFile level @ $;
-```
+<PatternVisualizer pattern={pattern} />
 
 ## Unknowns
 

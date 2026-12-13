@@ -1,0 +1,27 @@
+.container {
+  position: relative;
+}
+
+.label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ifm-background-surface-color) 85%, transparent);
+  color: var(--ifm-font-color-base);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+.info::first-line {
+  font-weight: 600;
+}
+
+.hint {
+  background: none;
+  opacity: 0.65;
+}

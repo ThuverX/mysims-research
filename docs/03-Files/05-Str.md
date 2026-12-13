@@ -1,23 +1,11 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/str/str.hexpat';
+import { showStr } from '/src/visualize/str/showStr';
+
 # Str
 String files are used to store translated pieces of game text. They also have an XML counterpart.
 
-## Pattern
+## Pattern & Preview
 
-```cpp
-import type.base;
-
-struct String {
-    type::Hex<u32> name;
-    u32 len;
-    char string[len];
-    padding[1];
-};
-
-struct StrFile {
-    u32 version;
-    u32 count;
-    String strings[count];
-};
-
-StrFile file @ $;
-```
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/example.str')} visualize={showStr} />

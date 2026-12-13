@@ -18,14 +18,20 @@ This documentation uses [ImHex's](https://imhex.werwolv.net/) HexPattern files, 
 ## Versions
 MySims was released multiple times on different platforms.
 
-| Name                        | Release Date | Language                             | Notes                                                          |
-|-----------------------------|--------------|--------------------------------------|----------------------------------------------------------------|
-| Nintendo Wii                | 2007         | PowerPC Big Endian 32 Gekko Broadway | Contains debug symbols                                         |
-| Windows                     | 2008         | x86 Little Endian                    |                                                                |
-| Taco Bell[^1]               | 2010         | x86 Little Endian                    | Contains unpacked Lua and RTT information                      |
-| Origin                      | 2011         | x86 Little Endian                    |                                                                |
-| Cozy Bundle Nintendo Switch | 2024         | Aarch64                              | Has updated maximum values                                     |
-| Cozy Bundle PC              | 2025         | x64 Little Endian                    | Nearly all files unpacked, new skin tone system, RTTI included |
+| Name                         | Release Date | Language                         | Notes                                                                    |
+|------------------------------|--------------|----------------------------------|--------------------------------------------------------------------------|
+| Nintendo Wii                 | 2007 / 2008  | 32-bit PowerPC Big Endian (Broadway) | MySims (2007) and MySims Kingdom (2008). Contains debug symbols.        |
+| Nintendo DS                  | 2007 / 2008  | 32-bit ARM Little Endian         | MySims (2007) and MySims Kingdom (2008). Separate handheld versions.      |
+| Windows                      | 2008         | x86 Little Endian                | MySims only.                                                             |
+| Java ME (J2ME)                | 2008         | Java bytecode                    | MySims only. Separate 2D feature-phone game developed by Babaroga.       |
+| BlackBerry                   | 2009         |                                  | MySims only. Relationship to the Java ME build is unverified.            |
+| Taco Bell[^1]                | 2010         | x86 Little Endian                | MySims only. Contains unpacked Lua and RTTI.                              |
+| Origin                       | 2011         | x86 Little Endian                | MySims only.                                                             |
+| Cozy Bundle Nintendo Switch  | 2024         | AArch64 Little Endian            | Both games. Has updated maximum values.                                  |
+| Cozy Bundle PC               | 2025         | x64 Little Endian                | Both games. Nearly all files unpacked, new skin tone system, RTTI included. |
+| Apple Arcade                 | 2025         |                                  | Both games. Available on iPhone, iPad, and Mac.                           |
+| Cozy Bundle PlayStation 5    | 2025         | x64 Little Endian                | Both games.                                                              |
+| Cozy Bundle Xbox Series X\|S  | 2025         | x64 Little Endian                | Both games.                                                              |
 
 ## Formats
 
@@ -55,7 +61,7 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | [DDS](https://en.wikipedia.org/wiki/DirectDraw_Surface) | MySims/Kingdom                                          | `0x00B2D882` | Texture file                                         |
 | [TTF](https://en.wikipedia.org/wiki/TrueType)           | MySims/Kingdom                                          | `0xFD72D418` | TrueType font file                                   |
 | [TTC](https://en.wikipedia.org/wiki/TrueType)           | MySims/Kingdom                                          | `0x35EBB959` | TrueType collection File                             |
-| CompositeTexture                                        | MySims/Kingdom                                          | `0x8E342417` | Same as DDS, used for face textures                  |
+| [CompositeTexture](https://en.wikipedia.org/wiki/DirectDraw_Surface) | MySims/Kingdom                                          | `0x8E342417` | Same as DDS, used for face textures                  |
 | RuntimeSettings                                         | MySims/Kingdom                                          | `0x6D3E3FB4` | Audio Setting Definition                             |
 | Download                                                | MySims[^3]                                              | `0xD86F5E67` | Files downloaded for online play                     |
 | Luo                                                     | MySims[^3]                                              | `0x2B8E2411` | Compiled lua                                         |
@@ -82,6 +88,21 @@ This project was started by:
 - [Lyralei1](https://github.com/Lyralei1)
 - [asteriddle](https://github.com/asteriddle)
 - [Click here for an updated list of contributors](https://github.com/ThuverX/mysims-research/graphs/contributors)
+
+## Disclaimer
+
+:::info[Unofficial fan project]
+
+MySims Research is a non-commercial research project made by fans. It is **not affiliated with, endorsed by or sponsored by Electronic Arts Inc.** (EA).
+
+- **Ownership:** MySims, its file formats, and all related names, trademarks and game assets belong to EA or their respective owners. We claim no ownership of them.
+- **Preview files:** The sample game files used in the interactive previews are EA's. They are included solely for illustration, research and interoperability purposes.
+- **What we don't provide:** We share only the few sample files the previews need. We do not provide the games or the rest of their files. To play the games, please buy an official copy.
+- **Your own files:** Files you drag into a preview stay in your browser and are never uploaded.
+
+**For rights holders:** We want to respect your work. If you represent EA and would like something changed or removed, please [open an issue on GitHub](https://github.com/ThuverX/mysims-research/issues) and we will gladly cooperate.
+
+:::
 
 [^1]: In 2010 you could get a MySims disc with your Taco Bell Order.
 [^2]: If a file doesn't have an Id it means its not found inside any Package.

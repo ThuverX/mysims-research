@@ -1,0 +1,15 @@
+{
+  // Stricter rules for the previews: npx tsc -p tsconfig.visualize.json
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["@docusaurus/module-type-aliases"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true
+  },
+  "include": ["src/visualize"],
+  "exclude": ["src/visualize/wmdl"]
+}

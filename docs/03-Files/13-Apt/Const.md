@@ -1,34 +1,12 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/apt/const.hexpat';
+import { showConst } from '/src/visualize/apt/showConst';
+
 # Apt const
 
 Describes constants used in the main `.apt` file. Also contains the read offset for the main `.apt` file, requiring this to be read first.
 
-# Pattern
+## Pattern & Preview
 
-```cpp
-import std.string;
-
-enum Type : u64 {
-    STRING = 1,
-    NUMBER = 4
-};
-
-struct Entry {
-    Type type;
-    
-    if(type == Type::STRING) {
-        std::string::NullString* stringvalue : u64;
-    } else {
-        u64 value;
-    }
-};
-
-struct Header {
-    char magic[24];
-    u64 aptOffset;
-    u64 entryCount;
-    u64 startOffset;
-    Entry entries[entryCount];
-};
-
-Header header @ $;
-```
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/frontend_load_and_welcome_english.const')} visualize={showConst} />

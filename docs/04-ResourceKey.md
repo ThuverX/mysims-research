@@ -1,3 +1,8 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/resourceKey/resourceKey.hexpat';
+import { showResourceKey } from '/src/visualize/resourceKey/showResourceKey';
+
 # Resource keys
 Resource keys are the main way files are stored and referenced in many Maxis games. They are an abstraction on top of the filesystem. In simple terms this means they are just file paths.
 
@@ -30,16 +35,8 @@ Here are some examples:
 These names were found by hashing strings found inside the game files. And comparing them against all known resource keys.
 Ones that could not be recovered like this may have partial or incomplete names. Like `0xCFFED122!0x000000002FA92BDF.material` just becomes `decoAppleBowl/2FA92BDF.material` (Found in Objects.package).
 
-# Pattern
+# Pattern & Preview
 
-```cpp
-import type.base;
-
-struct ResourceKey {
-    type::Hex<u64> instance;
-    type::Hex<u32> type;
-    type::Hex<u32> group;
-};
-```
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/example.resourcekey')} visualize={showResourceKey} className="preview-short" />
 
 [^1]: This is how the MySims Cozy Bundle (PC/Switch) stores its files.

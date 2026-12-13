@@ -2,6 +2,13 @@
 title: MySims
 ---
 
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import materialPattern from '!!raw-loader!/src/visualize/material/mysimsMaterial.hexpat';
+import { showMaterial } from '/src/visualize/material/showMaterial';
+import setPattern from '!!raw-loader!/src/visualize/material/mysimsMaterialSet.hexpat';
+import { showMaterialSet } from '/src/visualize/material/showMaterialSet';
+
 # Material
 
 <MySimsSpecific />
@@ -10,100 +17,16 @@ title: MySims
 
 Materials define which shader along with what [parameters](#parameter-names) the material uses.
 
-## Material pattern
+## Pattern & Preview
 
-```cpp
-import type.base;
-
-struct ResourceKey {
-    type::Hex<u64> instance;
-    type::Hex<u32> type;
-    type::Hex<u32> group;
-};
-
-struct MaterialParameter {
-    type::Hex<u32> type;
-    u32 valueType;
-    u32 valueFieldCount;
-    u32 offset;
-    
-    u32 jump = $;
-    $ = offset + 64;
-    
-    if(valueType == 1) {
-        float color[valueFieldCount];
-    } else if(valueType == 2) {
-        u32 value;
-    } else if(valueType == 4) {
-        ResourceKey mapKey;
-    }
-    
-    $ = jump;
-};
-
-struct MaterialData {
-    u32 one1;
-    u32 one2;
-    padding[8]; // all zero
-    u32 one3;
-    ResourceKey self;
-    u32 headerSize;
-    u32 totalSize;
-    char magic1[4];
-    u32 version;
-    type::Hex<u32> materialHash;
-    type::Hex<u32> shaderHash;
-    u32 mtrlSize;
-    char magic2[4];
-    padding[4]; // all zero
-    u32 dataSize;
-    u32 numParams;
-    MaterialParameter params[numParams];
-};
-
-MaterialData material @ $;
-```
+<PatternVisualizer pattern={materialPattern} file={useBaseUrl('/samples/0x3f162a55!0x000000001c9f102e.Material')} visualize={showMaterial} />
 
 # Material Set
 A material set is a list of references to material files.
 
-## MySims Pattern
+## Pattern & Preview
 
-
-
-```cpp
-import type.base;
-
-struct ResourceKey {
-    type::Hex<u64> instance;
-    type::Hex<u32> type;
-    type::Hex<u32> group;
-};
-
-struct MTST {
-    char magic[4];
-    u32 version;
-    u32 name;
-    u32 index;
-    u32 count;
-    u32 indicies[count];
-};
-
-struct MaterialSet {
-    u32 one1;
-    u32 one2;
-    padding[4];
-    u32 materialCount;
-    u32 one3;
-    ResourceKey selfKey;
-    ResourceKey materials[materialCount];
-    u32 headerSize;
-    u32 mtstSize;
-    MTST mtst;
-};
-
-MaterialSet materialSet @ $;
-```
+<PatternVisualizer pattern={setPattern} file={useBaseUrl('/samples/0xc0b15c17!0x00000000a0b95e1a.MaterialSet')} visualize={showMaterialSet} className="preview-short" />
 
 ## Parameter names
 |Name|ID|
