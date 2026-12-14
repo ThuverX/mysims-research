@@ -1,0 +1,183 @@
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import { PatternVisualizer } from 'imvisualizer';
+import pattern from '!!raw-loader!/src/visualize/rwPhysics/rwPhysics.hexpat';
+import { showRwPhysics } from '/src/visualize/rwPhysics/showRwPhysics';
+
+# RenderWare
+
+MySims Agents doesn't use [Havok](./01-Havok.mdx) for its collision. Its physics files hold objects
+from EA's RenderWare Physics and Collision libraries instead. The game's executable still has their
+names, like `rw::collision::Volume`, `ClusteredMesh` and `SimpleMappedArray`. The objects are saved
+together in one block, with a list of where each one starts.
+
+| | |
+|---|---|
+| Type id | `0x1A8FEB14`, the [FNV32](../../05-FNV.md) hash of `physics` |
+| Extension | `.physics` |
+| Magic | None, but the data block starts with `0xB8EF44FE` |
+| Byte order | Big-endian |
+
+The files are found as `0x00000000!0x{instance}.physics`, with the same instance as the model or
+level they belong to.
+
+## Header
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | version | `2` |
+| 0x04 | u32 | bodyCount | The number of [bodies](#body) |
+| 0x08 | u32 | | Unknown, see [Unknowns](#unknowns) |
+| 0x0C | u32 | | The number of `0x00040006` objects |
+| 0x10 | u32 | objectCount | |
+| 0x14 | u32 | dataOffset | Where the data block starts. `0x20 + 8 * objectCount`, rounded up to 16 |
+| 0x18 | u8[8] | | Unused, `0xCC` |
+| 0x20 | u8[8][objectCount] | | Zeros. The game keeps a pointer to each object here |
+
+## Data block
+
+All offsets from here on are from the start of the data block, unless the table says otherwise.
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u32 | type | `0xB8EF44FE` |
+| 0x04 | u32 | | `1` |
+| 0x08 | u32 | size | Up to the end of the file |
+| 0x0C | u32 | alignment | `0x10` |
+| 0x10 | u32 | sectionCount | `objectCount + 1` |
+| 0x14 | u32[sectionCount] | sectionOffsets | |
+
+The first section is the list of object types: a u32 count, a u32 that is always `8`, and then a
+u32 type for each object. It's padded with `0xDD`. The other sections are the objects themselves,
+in the same order as the types. Each one starts on a 16-byte boundary and ends where the next one
+starts.
+
+| Type | Object | Size |
+|---|---|---|
+| `0x00080001` | [Volume](#volume) | 80 bytes |
+| `0x00080002` | [SimpleMappedArray](#simplemappedarray) | 64 bytes, plus 80 for each volume |
+| `0x00080006` | [ClusteredMesh](#clusteredmesh) | |
+| `0x00040007` | [Body](#body) | 164 or 176 bytes |
+| `0x00040006` | Unknown | 128 bytes |
+
+Fields that the game fills in when it loads the file are saved as `0xDD` bytes, so you'll see a
+lot of those.
+
+## Volume
+
+A volume is a single shape, placed relative to whatever it's part of.
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | f32[3][3] | rotation | Each row is one of the volume's own axes |
+| 0x24 | f32[3] | position | |
+| 0x30 | u32 | kind | See below |
+| 0x34 | u32[4] | data | Depends on the kind. Words that aren't used are `0xDD` or `0` |
+| 0x44 | u32 | | `0x27456603` on nearly all volumes |
+| 0x48 | u32 | | A hash that changes between volumes, perhaps of the surface |
+| 0x4C | u32 | flags | `1` |
+
+| Kind | Shape | Data |
+|---|---|---|
+| 1 | Sphere | Radius in `data[3]` |
+| 2 | Capsule | Half the length in `data[0]`, radius in `data[3]` |
+| 4 | Box | Half the size in `data[0]` to `data[2]` |
+| 5 | Cylinder | Half the length in `data[0]`, radius in `data[1]` |
+| 6 | Aggregate | `data[0]` is the offset of a SimpleMappedArray or a ClusteredMesh |
+
+The data words are floats, except for the aggregate's offset. Capsules and cylinders run along the
+volume's z axis, so their ends are at minus and plus half the length.
+
+An aggregate is a volume made of other volumes. Its rotation and position are always the identity,
+so the shapes inside it end up where they are, relative to the aggregate's parent.
+
+## SimpleMappedArray
+
+A list of volumes that make up one aggregate.
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | f32[3] | boundsMin | |
+| 0x0C | f32[3] | boundsMax | |
+| 0x1C | u32 | count | The number of volumes |
+| 0x20 | u32 | capacity | The number of slots for volumes |
+| 0x28 | u32 | volumesOffset | From the start of the array, always `0x40` |
+| 0x40 | Volume[capacity] | volumes | |
+
+Usually the count and the capacity are the same. When they aren't, the slots after `count` still
+hold volumes. Every volume in an array is also saved as its own Volume object, with the exact same
+bytes.
+
+## ClusteredMesh
+
+A triangle mesh, split into clusters of up to 255 vertices.
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | f32[3] | boundsMin | |
+| 0x0C | f32[3] | boundsMax | |
+| 0x1C | u32 | | Unknown, `2` to `12` |
+| 0x2C | u32 | clusterTable | From the start of the mesh |
+| 0x38 | u32 | clusterCount | |
+
+The rest of the header and the end of the mesh hold a KD-tree over the triangles, which you don't
+need to get the collision.
+
+The cluster table is a u32 for each cluster, the offset of the cluster from the start of the table.
+
+### Cluster
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x00 | u16 | unitCount | |
+| 0x02 | u16 | unitSize | The size of all units together, in bytes |
+| 0x04 | u16 | unitStart | Where the units start, in steps of 16 bytes from 0x10 |
+| 0x06 | u16 | normalStart | |
+| 0x08 | u16 | size | |
+| 0x0A | u8 | vertexCount | |
+| 0x0B | u8 | normalCount | `0` |
+| 0x0C | u8 | compression | `0`, the vertices are plain floats |
+| 0x10 | f32[3][vertexCount] | vertices | |
+
+### Unit
+
+A unit is one triangle or quad. It starts with a flags byte:
+
+| Flag | Meaning |
+|---|---|
+| `0x0F` | `1` triangle, `2` quad |
+| `0x20` | An edge angle follows for each corner |
+| `0x40` | A group id follows |
+| `0x80` | A surface id follows |
+
+After the flags there's a byte for each corner, which is the index of a vertex in the same cluster,
+and then the edge angles. Every unit in the game is `0x21`: a triangle with edge angles, and no ids.
+
+## Body
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x30 | u32 | rootVolume | The offset of the body's volume |
+
+To get a body's collision, start at its root volume and follow the aggregates down. Each volume's
+rotation and position place it inside its parent, so combine them on the way down. The rows of the
+rotation map the volume's x, y and z axes to its parent's space.
+
+Most files have a single body, but a few have over 200. Each body has its own root volume.
+
+## Pattern & Preview
+
+The preview draws each body's collision, starting at its root volume. It only draws the first
+`count` volumes of an array.
+
+<PatternVisualizer pattern={pattern} file={useBaseUrl('/samples/0x00000000!0xd811bf4e4acf2391.physics')} visualize={showRwPhysics} className="preview-tall" />
+
+## Unknowns
+
+- The header's u32 at 0x08. In most files it's the larger of the body count and the biggest array
+  capacity, but not in all of them.
+- The `0x00040006` objects. There are as many as the header says.
+- The rest of the body. It has a few `1.0` values and some `FLT_MAX` ones, which could be its mass
+  and limits.
+- The two hashes and the flags of a volume.
+- Whether the game uses the volumes after an array's count.
+- The KD-tree, the edge angles, and the group and surface ids, which no file uses.
