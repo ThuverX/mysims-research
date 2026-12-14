@@ -28,8 +28,11 @@ export const showCollections: Visualize = (scene) => {
     return { target: targetOf(entry), hash: entry.get('hash').displayValue, text, label: text };
   });
 
-  // Some collections are named by a text in the same file.
+  // Some collections are named by a text in the same file. Agents' vaults also have a table of names.
   const names = new Map(texts.map(({ text }) => [fnv32(text.toLowerCase()), text]));
+  for (const entry of scene.data.find('file.names.index')?.children ?? []) {
+    names.set(entry.get('hash').number, String(entry.get('text').value ?? ''));
+  }
   const nameOf = (hash: number): string => names.get(hash) ?? vaultName(hash);
 
   const readItem = (node: PatternNode): MapItem => {
@@ -38,7 +41,7 @@ export const showCollections: Visualize = (scene) => {
     const details = `${countOf(node.get('entryCount').number, 'field')} · ${countOf(node.get('dataUsed').number, 'byte')} of data`;
     return { target: targetOf(node), size: node.size, name, label: `${name}\n${parent === 0 ? 'No parent' : `Inherits from ${nameOf(parent)}`}\n${details}` };
   };
-  const groups = groupItems(collections, (node) => vaultName(node.get('classKey').number), readItem);
+  const groups = groupItems(collections, (node) => nameOf(node.get('classKey').number), readItem);
   const size = groups.reduce((sum, group) => sum + group.size, 0);
   const summary = `${countOf(collections.length, 'collection')} of ${countOf(groups.length, 'class', 'classes')} · ${formatSize(size)}`;
 

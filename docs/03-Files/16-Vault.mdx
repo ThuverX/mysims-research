@@ -4,13 +4,13 @@ import schemaPattern from '!!raw-loader!/src/visualize/vault/vlt.hexpat';
 import { showSchema } from '/src/visualize/vault/showSchema';
 import collectionsPattern from '!!raw-loader!/src/visualize/vault/bin.hexpat';
 import { showCollections } from '/src/visualize/vault/showCollections';
+import agentsSchemaPattern from '!!raw-loader!/src/visualize/vault/agentsVlt.hexpat';
+import agentsCollectionsPattern from '!!raw-loader!/src/visualize/vault/agentsBin.hexpat';
 
 # Vault
 
-<KingdomSpecific />
-
-The vault is EA's **AttribSys** database. It holds most of MySims Kingdom's game data: characters, worlds and the
-objects placed in them, rewards, quests, Create-a-Sim parts, cameras and more.
+The vault is EA's **AttribSys** database. It holds most of the game data of MySims Kingdom and MySims Agents:
+characters, worlds and the objects placed in them, rewards, quests, Create-a-Sim parts, cameras and more.
 
 A vault is a pair of files:
 - `.vlt` is the **schema**: types (primitive and compound) and classes (sets of typed fields).
@@ -21,13 +21,20 @@ A vault is a pair of files:
 
 ## Location
 
-The files are in `GameData/Vaults/`:
+In Kingdom, the files are in `GameData/Vaults/`:
 
 | File                                              | Description                                                                       |
 |---------------------------------------------------|-----------------------------------------------------------------------------------|
 | `attribdb.vlt`/`attribdb.bin`                     | The vault the game loads (12,361 collections)                                     |
 | `attribdbz.vlt`/`attribdbz.bin`                   | A second vault, a subset of `attribdb` (10,291 collections)                       |
 | `attribdb.log`, `attribdbz.log`, `dbexporter.log` | Exporter logs that list every type, class, field and collection as `name[0xHASH]` |
+
+In Agents, they're in `Vaults/`, without logs. See [MySims Agents](#mysims-agents) for what's different.
+
+| File                            | Description                                       |
+|---------------------------------|---------------------------------------------------|
+| `attribdbd.vlt`/`attribdbd.bin` | The fuller of the two vaults (29,098 collections) |
+| `attribdbz.vlt`/`attribdbz.bin` | A second vault (29,077 collections)               |
 
 ## Hashing
 
@@ -36,10 +43,10 @@ Every id (type, member, class, field, collection) is the [FNV32](../FNV) hash of
 - `Text` values hash their string **without** lowercasing.
 - Dynamic array elements use a derived key (see [Dynamic arrays](#dynamic-arrays)).
 
-The names themselves are not stored in the vault. The exporter logs next to the vault files are the best source for
-them.
+The names themselves are mostly not stored. Only the `.bin` of the main vault (`attribdb` or `attribdbd`) has a
+[table of names](#name-tables). Kingdom's exporter logs list them too.
 
-All values are little-endian.
+On PC all values are little-endian. On the Wii they're big-endian, see [Wii](#wii).
 
 ## `.vlt` (schema)
 
@@ -163,13 +170,13 @@ Collections start at 0x144.
 | 0x04   | char[4] | magic          | `NIBV`         |
 | 0x08   | u32   | version          | 5              |
 | 0x0C   | u32   | collection_count |                |
-| 0x10   | u32   | unknown          |                |
+| 0x10   | u32   | string_text_size | size of the string table's text |
 | 0x14   | u32   | —                | 0              |
-| 0x18   | u32   | unknown          |                |
+| 0x18   | u32   | name_text_size   | size of the name table's text |
 | 0x1C   | u32   | —                | 0              |
 | 0x20   | u32   | string_count     |                |
 | 0x24   | u32   | —                | 0              |
-| 0x28   | u32   | unknown          |                |
+| 0x28   | u32   | name_count       | 0 when there's no name table |
 | 0x2C   | u8[]  | reserved         | zeros up to 0x144 |
 
 ### Collections
@@ -208,11 +215,17 @@ The string table comes after the last collection:
 | Type                                    | Name  | Notes                                                                                                      |
 |-----------------------------------------|-------|------------------------------------------------------------------------------------------------------------|
 | `{u32 hash; u32 offset}` × string_count | index | hash of the text (case-sensitive), with exceptions (see below); offset is relative to the end of the index |
-| NUL-terminated strings                  | text  | UTF-8                                                                                                      |
-| u8[]                                    | tail  | unknown, up to the end of the file (597,676 bytes in `attribdb`, none in `attribdbz`)                      |
+| NUL-terminated strings                  | text  | UTF-8, `string_text_size` bytes                                                                            |
 
 Not every hash is the hash of its text. In `attribdb`, 1,041 of 1,201 entries are. The other 160 are an empty string
 with hash 0 and 159 strings like `[00030]`, whose hashes are something else.
+
+### Name tables
+
+`attribdb.bin` ends with a table of names, right after the string table. It works the same way: `name_count` entries
+of `{u32 hash; u32 offset}`, then `name_text_size` bytes of NUL-terminated names, with the offsets from the start of the
+text. The names are the lowercased names of the collections, classes, fields and types, under their FNV32 hash. The
+first one is an empty string. `attribdbz.bin` doesn't have this table.
 
 ### Pattern & Preview
 
@@ -282,7 +295,9 @@ If a collection doesn't store a field, look it up in its parent (the collection 
 
 ## Notable classes
 
-All of these are in `attribdb`.
+<KingdomSpecific />
+
+All of these are in `attribdb`. For Agents, see [Agents' classes](#agents-classes).
 
 | Class              | Fields                                                                                           | Use |
 |--------------------|--------------------------------------------------------------------------------------------------|-----|
@@ -297,11 +312,143 @@ All of these are in `attribdb`.
 | `camera`           | `InitialZoom`, `TargetHeight`, `TiltAngleMinZoom` / `TiltAngleMaxZoom`, `ZoomMinDistance` / `ZoomMaxDistance`, `FOV` | Camera settings (inherit from `default`) |
 | `reward`           | `RelationshipCharacter`, `RelationshipPoints`, `RewardDialogTitle`, `RewardDialogMessage`       | Task rewards |
 
+## Wii
+
+The Wii vaults of Kingdom and Agents are big-endian. The magic is a u32 too, so its bytes read `VALT` and `VBIN`. The
+runtime pointers in the `.vlt` are 32-bit, which makes its records shorter:
+
+| Record          | PC                         | Wii                        |
+|-----------------|----------------------------|----------------------------|
+| Type            | 40 bytes, 28 runtime bytes | 24 bytes, 12 runtime bytes |
+| Class pointer   | u64                        | u32                        |
+| Class header    | 40 bytes, 28 runtime bytes | 32 bytes, 20 runtime bytes |
+| Field           | 32 bytes, 14 runtime bytes | 24 bytes, 6 runtime bytes  |
+
+Apart from that, Kingdom's Wii vaults use the PC layout, `.bin` included. The u32 at 0x14 and the two u16 at 0x18 of
+every collection are `0xFF`. Kingdom's Wii `attribdb.bin` also has 17,960 records of 12 bytes after its name table,
+and the u32 at 0x130 of the header counts them. We don't know what they are yet.
+
+## MySims Agents
+
+<AgentsSpecific />
+
+Agents' vaults are Wii files, so everything in [Wii](#wii) applies. Its types are mostly its own: only 93 of its 288
+types are also in Kingdom. The layout changes in a few more places.
+
+### Agents `.vlt`
+
+Field (24 bytes):
+
+| Offset | Type  | Name       | Notes                                   |
+|--------|-------|------------|-----------------------------------------|
+| 0x00   | u32   | field      | hash of the field name                  |
+| 0x04   | u32   | type       | type hash                               |
+| 0x08   | u16   | size       | bytes per element                       |
+| 0x0A   | u16   | flags      | see below                               |
+| 0x0C   | u16   | count      |                                         |
+| 0x0E   | u16   | type_index | index into the type list                |
+| 0x10   | u16   | unknown    | `0` to `3`                              |
+| 0x12   | u8[6] | runtime    |                                         |
+
+Kingdom has `count`, `align` and `type_index` at 0x0C, so there's no `align` here.
+
+The field flags are Kingdom's flags moved up one bit, except FORCED, which moved down one:
+
+| Agents | Kingdom | Name        |
+|--------|---------|-------------|
+| 0x0004 | 0x0002  | unknown, set on `ParentRefSpec` fields |
+| 0x0008 | 0x0004  | INHERITABLE |
+| 0x0010 | 0x0008  | ARRAY       |
+| 0x0020 | 0x0010  | FIXED_ARRAY |
+| 0x0040 | 0x0080  | unknown     |
+| 0x0080 | 0x0040  | READ_ONLY   |
+| 0x0200 | 0x0400  | FORCED      |
+
+There's no BY_OFFSET flag. Arrays and values larger than 4 bytes are stored by offset, everything else is inline.
+
+Compound types list even more members that aren't stored than Kingdom's do. Every member that is a compound type is
+followed by one plain member for each of its own members, so a `Vector3` member is followed by three `Float`s. Skip
+those and every type fits its `size`.
+
+### Agents `.bin`
+
+The header has four more words, and the collections start at 0x150:
+
+| Offset | Type | Name                | Notes                  |
+|--------|------|---------------------|------------------------|
+| 0x30   | u32  | file_name_text_size |                        |
+| 0x34   | u32  | file_name_count     |                        |
+| 0x38   | u32  | line_text_size      |                        |
+| 0x3C   | u32  | line_count          |                        |
+| 0x40   | u8[] | reserved            | zeros up to 0x150      |
+
+Collection header (32 bytes):
+
+| Offset | Type                   | Name           | Notes                           |
+|--------|------------------------|----------------|---------------------------------|
+| 0x00   | u32                    | collection     |                                 |
+| 0x04   | u32                    | class          |                                 |
+| 0x08   | u32                    | parent         |                                 |
+| 0x0C   | u16                    | flags          | unknown                         |
+| 0x0E   | u16                    | unknown        |                                 |
+| 0x10   | u8[8]                  | runtime        | `0xFF`                          |
+| 0x18   | u16                    | entry_count    |                                 |
+| 0x1A   | u16                    | entry_capacity |                                 |
+| 0x1C   | u16                    | data_used      |                                 |
+| 0x1E   | u16                    | data_capacity  |                                 |
+| 0x20   | Entry × entry_capacity | entries        | then the data, as in Kingdom    |
+
+There's no `vault` field. An entry that holds an offset and a count stores them as one u32, with the offset in the low
+half, so the bytes read as the count and then the offset.
+
+In `attribdbd.bin`, the names in the name table keep their capitals, like `DefaultCASToIslandTransition`, but they're
+still hashed in lowercase. Two more tables follow it, built the same way:
+
+| Table      | Index                                    | Contents                                                          |
+|------------|------------------------------------------|-------------------------------------------------------------------|
+| Lines      | `{u32 hash; u32 offset}` × line_count     | 11,483 lines of dialogue, like `<pant>...woof...woof...`. The hash isn't FNV |
+| File names | `{u64 hash; u64 offset}` × file_name_count | 60,853 resource names, like `LVL_Zoe_Foyer_tile`, under the [FNV64](../FNV) hash of the lowercased name. These are the instances in the packages |
+
+The last table runs to the end of the file. `attribdbz.bin` has none of the three.
+
+### Agents' types
+
+The handles have their own names in Agents:
+
+| Type                                    | Value                                                     |
+|-----------------------------------------|-----------------------------------------------------------|
+| `MySims.RefSpec`                        | `u32 class; u32 collection`, like `Attrib.RefSpec`        |
+| `MySims.CollectionKey`                  | u32 collection key, like `Attrib.CollectionKey`           |
+| `MySims.AssetSpec64`                    | u64 resource instance, like `MySims.AssetSpec`            |
+| `MySims.AssetSpec32`                    | u32 FNV32 hash of an effect's name from a [Swarm](./Swarm) file |
+| `MySims.HALString`                      | 4 bytes, the id of a text in `Text/eng_us.str`            |
+
+### Agents' classes
+
+| Class       | Fields                                                                                  | Use |
+|-------------|-----------------------------------------------------------------------------------------|-----|
+| `level`     | `ChildRefSpecs`, `StartWorld`, `PackageName`                                             | An area of the game. `ChildRefSpecs` lists its Locations |
+| `Location`  | `Model` (AssetSpec64), `ChildRefSpecs`, `LocationName` (HALString), `ScriptName`         | A place, like `zoe_kitchen`. Like a Kingdom `world`: `Model` is the place's level and `ChildRefSpecs` the objects placed in it |
+| `Character` | `HeadModel`, `BodyModel`, `Rig`, `FullName` (HALString), `ScriptName`, `VoxGroup`        | Characters, with the same fields as in Kingdom |
+
+The biggest classes are `sound_alias` (7,992 collections), `command`, `dispatch_mission_data` and `TalkTree_Node`.
+
+### Pattern & Preview
+
+These patterns read Agents' files. The samples are a small made-up vault in Agents' layout, with a few `level`,
+`Location` and `Character` collections.
+
+<PatternVisualizer pattern={agentsSchemaPattern} file={useBaseUrl('/samples/agents-example.vlt')} visualize={showSchema} className="preview-tall" />
+
+<PatternVisualizer pattern={agentsCollectionsPattern} file={useBaseUrl('/samples/agents-example.bin')} visualize={showCollections} className="preview-tall" />
+
 ## Unknowns
 
 - `.vlt`: type `flags`, two u16 in each class header, and what the class trailers' pairs mean.
-- `.bin`: the header words at 0x10, 0x18 and 0x28; the collection `vault` and `flags` fields and three u16; the tail
-  after the strings; the hashes of the string table's `[000NN]` entries.
+- `.bin`: the collection `vault` and `flags` fields and three u16, and the hashes of the string table's `[000NN]`
+  entries.
+- The records at the end of Kingdom's Wii `attribdb.bin`.
+- Agents: the u16 after a field's type index, field flags `0x0004` and `0x0040`, and the hash of the dialogue lines.
 - How a dynamic array's element seed is derived from the field. It is not the hash of the field name, in either case,
   on its own or combined with the class.
 - `MySims.CASAssetInfo` member names.
