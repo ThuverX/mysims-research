@@ -40,6 +40,16 @@ These files have the same instance (group `0`) as the level bin:
 | Physics | `0xD5988020` | The level's collision. Each base model also has a Physics file with that model's instance |
 | BuildableRegionBin | `0xC84ACD30` | The areas the player can build in |
 
+## Wii
+
+Kingdom's Wii levels are the same, but big-endian. 71 of its 73 levels are padded with zeros after the last object.
+
+## MySims Agents
+
+<AgentsSpecific />
+
+Agents' levels (type `0xA5DCD485`, `level`) use this layout too, big-endian. Its 95 levels end right after the last object, with no padding. Their models are Agents' [RevoModels](../02-Model/02-RevoModel.md), so the full key for an object's model is `0x00000000!0x{model}.0x2954E734`.
+
 ## Pattern & Preview
 
 <PatternVisualizer pattern={pattern} />
