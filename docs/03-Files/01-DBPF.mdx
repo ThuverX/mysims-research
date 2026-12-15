@@ -18,7 +18,7 @@ DBPF have some different names for the files that are inside, in this documentat
 
 Its important to note that some of these values have not been unhashed and thus are refered to by their instance id, instead of an actual name.
 
-Both games use DBPF version 2.0, little-endian. Most of the game data is loose files, so only a few packages ship:
+MySims and Kingdom use DBPF version 2.0, little-endian. Most of the game data is loose files, so only a few packages ship:
 
 | Package | Game | Contents |
 |---|---|---|
@@ -113,6 +113,33 @@ GameData/Objects/0x00000000!0x01761846917e6da1.0xb359c791
 
 So they are lists of what to load, one per island (`IslandAcademy.package` lists 464 files), per CAS set, per transition and per boot stage.
 
+## MySims Agents
+
+<AgentsSpecific />
+
+Agents keeps nearly all of its data in packages: 107 of them in `Packages/`, with 49,274 entries. They are a big-endian variant with the magic `FPBD` and version 3.0. The header follows DBPF's, with these differences:
+
+| Offset | Type | Name | Notes |
+|---|---|---|---|
+| 0x24 | u32 | indexEntryCount | |
+| 0x28 | u32 | indexOffset | Same value as at `0x44` |
+| 0x2C | u32 | indexSize | |
+| 0x3C | u32 | | `2` in every package |
+| 0x40 | u32 | | `0` in every package |
+| 0x44 | u32 | indexOffset | |
+
+The index has no flags. It is grouped by type instead:
+
+| Type | Name | Notes |
+|---|---|---|
+| u64 | typeCount | |
+| typeCount × 16 bytes | types | `u32 type`, `u32 group`, `u32 entryCount`, `u32 0` |
+| per type, entryCount × 16 or 20 bytes | entries | `u64 instance`, `u32 offset`, `u32 size`, then `u32 memSize` only when the type's group is not `0` |
+
+Only the clips (type `0xD6BEDA43`) have a group that isn't `0`, group `2`. All 4,083 of them are RefPack compressed, and nothing else in Agents is.
+
+Agents' type ids are its own: each one is the [FNV](../FNV) 32 hash of a lowercase name, like `model` (`0x2954E734`) or `level` (`0xA5DCD485`). Most of them hold a Kingdom format.
+
 ## Pattern & Preview
 
 <PatternVisualizer pattern={packagePattern} file={useBaseUrl('/samples/example.package')} visualize={showPackage} className="preview-tall" />
@@ -122,3 +149,4 @@ So they are lists of what to load, one per island (`IslandAcademy.package` lists
 - The `committed` field after the compression field. It is `1` on every entry of the MySims package.
 - What bit 31 of an entry's `size` means.
 - The user version, flags, dates and the hole table in the header are never used by the games' packages.
+- What Agents' `0x3C` (`2`) is, and the bytes after its index, which run up to the end of the file.
