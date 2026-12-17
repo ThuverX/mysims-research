@@ -69,3 +69,40 @@ export function createXmb(): Uint8Array {
   const root = write([xmlDocument]);
   return new ByteWriter().text('XMB\0').u32(names.length, nodes.length, root).u8(...names.finish(), ...nodes.finish()).finish();
 }
+
+const agentsTexts: readonly (readonly [key: string, text: string, flags: number])[] = [
+  ['CASE_SOLVED_TITLE', 'case solved!', 0],
+  ['CASE_NEW_TITLE', 'a new case', 0],
+  ['CLUE_BENCH_EXAMINE', 'someone carved $playername$ into this bench.', 8],
+  ['CLUE_CAFE_EXAMINE', 'the café is closed. the door is still warm.', 8],
+  ['HQ_WELCOME', 'welcome back to headquarters, agent.', 32],
+  ['HQ_MAP_NAME', 'city map', 0],
+];
+
+/** Sorts names the way Agents' key tables are sorted: ignoring case, with `_` before anything else. */
+const byKeyName = (left: string, right: string): number => {
+  const key = (name: string): string => name.toLowerCase().replaceAll('_', '\u0001');
+  return key(left) < key(right) ? -1 : key(left) > key(right) ? 1 : 0;
+};
+
+/** A made-up Agents language file (STGS), big-endian, with its keys. */
+export function createStgs(): Uint8Array {
+  const encoder = new TextEncoder();
+  const byId = agentsTexts.map(([key, text]) => ({ id: fnv32(key), text })).sort((left, right) => left.id - right.id);
+  const table = new ByteWriter(true);
+  const text = new ByteWriter(true);
+  for (const { id, text: string } of byId) {
+    table.u32(id, text.length);
+    text.u8(...encoder.encode(string), 0);
+  }
+  const keys = new ByteWriter(true);
+  const names = new ByteWriter(true);
+  for (const [key, , flags] of [...agentsTexts].sort(([left], [right]) => byKeyName(left, right))) {
+    keys.u32(names.length, flags);
+    names.text(key, key.length + 1);
+  }
+  return new ByteWriter(true)
+    .text('STGS').u32(5, byId.length, text.length)
+    .u8(...table.finish(), ...text.finish(), ...keys.finish(), ...names.finish())
+    .finish();
+}
