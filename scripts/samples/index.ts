@@ -3,7 +3,7 @@
  */
 import { writeFile } from 'node:fs/promises';
 import { createKeyNameMap, createPackage } from './package.ts';
-import { createResourceKey, createStr, createVertexKeys, createXmb } from './smallFiles.ts';
+import { createResourceKey, createStgs, createStr, createVertexKeys, createXmb } from './smallFiles.ts';
 import { createAgentsCollections, createAgentsSchema } from './agentsVault.ts';
 import { createCollections, createSchema } from './vault.ts';
 
@@ -19,6 +19,7 @@ const samples: Readonly<Record<string, Uint8Array>> = {
   'skinned.vertexkeys': createVertexKeys(),
   'example.resourcekey': createResourceKey(),
   'example.str': createStr(),
+  'agents-example.str': createStgs(),
   'example.xmb': createXmb(),
 };
 

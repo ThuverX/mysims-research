@@ -48,6 +48,7 @@ Some of these formats are based on the research done by [Morcutool](https://gith
 | [Clip](Files/Granny/Clip)                               | MySims/Kingdom/Agents                                   | `0x6B20C4F3` | Granny3D animation; `0xD6BEDA43` in Agents           |
 | [Rig](Files/Granny/Rig)                                 | MySims/Kingdom/Agents                                   | `0x8eaf13de` | Granny3D Model rig; `0x4672E5BD` in Agents           |
 | [Str](Files/Str)                                        | MySims/Kingdom                                          |              | String file                                          |
+| [STGS](Files/Stgs)                                      | Agents                                                  |              | Agents' string file                                  |
 | [Save](Files/Save)                                      | MySims/Kingdom                                          |              | Savedata file                                        |
 | [Vault](Files/Vault)                                    | Kingdom/Agents                                          |              | AttribSys game data (`.vlt` / `.bin`), loose files   |
 | Xml                                                     | MySims/Kingdom                                          | `0xDC37E964` | Generic Xml                                          |
